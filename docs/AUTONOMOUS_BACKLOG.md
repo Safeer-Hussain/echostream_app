@@ -141,3 +141,19 @@ This document outlines the 25 granular engineering sprints executed across the E
 - Integrated seamless boundary loop-back in the deterministic playback ticker.
 - Added comprehensive unit tests validating loop transitions and boundary repeats.
 - Preserved 360dp landscape safety and zero hardcoded colors design system integrity.
+
+### Sprint 27: Transcript Keyword Search, Timestamp Clip Manager & Markdown Highlight Exporter
+- [x] Implemented `TranscriptExporter` pure-Dart utility for `MM:SS` formatting, chapter search, transcript sentence filtering, and Markdown highlight export.
+- [x] Added `LoadTrackClipsEvent`, `DeleteTimestampClipEvent`, optional `initialPositionSec`, and `trackClips` state to `AudioPlayerBloc` persisted in SQLite `timestamp_clips`.
+- [x] Upgraded `ChapterTimelineSheet` with section toggle (`Chapters` vs `Saved Clips`), inline keyword highlighting, clip deletion, tap-to-seek, and `Export MD` clipboard integration.
+- [x] Surfaced live clip count pill in `SpatialPlayerDeckView` chapter bar with 360dp landscape and zero-hardcoded-colors compliance.
+- [x] Added automated unit tests (`transcript_exporter_test.dart`, `audio_player_bloc_test.dart`) and widget tests (`transcript_search_sheet_test.dart`).
+
+---
+
+## Upcoming Autonomous Engineering Roadmap
+
+- [ ] **Sprint 28:** Discovery Quick-Download Bridge & Live Vault Progress Sync (`DiscoveryView` wired to `VaultBloc` download progress queue)
+- [ ] **Sprint 29:** Multi-Device Audio Output Profile Switcher (Studio Monitor, IEM Reference, Car Cabin, ANC Commute EQ auto-profiles)
+- [ ] **Sprint 30:** Smart Silence Skipper & Dynamic Vocal Leveler DSP Toggle (`EqualizerBloc` + Kotlin/Swift native bridge)
+- [ ] **Sprint 31:** Up-Next Playback Queue Drawer & Track Reorder Engine (`AudioPlayerBloc` queue advance & drag-reorder UI)

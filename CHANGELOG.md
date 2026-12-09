@@ -5,6 +5,19 @@ All notable changes to the EchoStream audio platform will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2+3] - 2026-12-09
+
+### Added
+- Sprint 27: Interactive Transcript Keyword Search, Saved Timestamp Clip Manager & Markdown Highlight Exporter.
+- Added `TranscriptExporter` utility (`lib/core/utils/transcript_exporter.dart`) for chapter filtering, transcript sentence search, timestamp formatting, and Markdown highlight export.
+- Added `LoadTrackClipsEvent`, `DeleteTimestampClipEvent`, optional `initialPositionSec` on `LoadTrackEvent`, and `trackClips` state to `AudioPlayerBloc` backed by SQLite `timestamp_clips`.
+- Upgraded `ChapterTimelineSheet` with dual section switcher (`Chapters` & `Saved Clips`), inline keyword match highlighting via `RichText`, tap-to-seek clips, clip deletion, and one-tap Markdown clipboard export.
+- Added 5 unit tests (in `transcript_exporter_test.dart` and `audio_player_bloc_test.dart`) and 1 landscape-safe widget test (`transcript_search_sheet_test.dart`).
+
+### Changed
+- Updated `SpatialPlayerDeckView` chapter bar to display live clip counts (`N Clips` / `Search`) and unified timestamp formatting through `TranscriptExporter.formatTimestamp`.
+- Synchronized `AppConstants.appVersion` with release version `1.0.2+3`.
+
 ## [1.0.1+2] - 2026-11-18
 
 ### Added

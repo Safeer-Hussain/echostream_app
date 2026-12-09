@@ -1,6 +1,6 @@
 class AppConstants {
   static const String appName = 'EchoStream';
-  static const String appVersion = '1.0.0+1';
+  static const String appVersion = '1.0.2+3';
   static const String studioEngine =
       'EchoStream Lossless 24-Bit Spatial Engine';
   static const String dacBitPerfectMode =

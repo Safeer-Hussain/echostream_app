@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_feedback.dart';
+import '../../../../core/utils/transcript_exporter.dart';
 import '../../../../domain/entities/audio_track.dart';
 import '../bloc/audio_player_bloc.dart';
 import 'widgets/chapter_timeline_sheet.dart';
@@ -26,19 +27,13 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
     super.dispose();
   }
 
-  String _formatTime(int sec) {
-    final m = sec ~/ 60;
-    final s = sec % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-  }
-
   void _showClipDialog(
     BuildContext context,
     AudioPlayerBloc bloc,
     int timestampSec,
   ) {
     final controller = TextEditingController();
-    final timeStr = _formatTime(timestampSec);
+    final timeStr = TranscriptExporter.formatTimestamp(timestampSec);
 
     showDialog(
       context: context,
@@ -250,6 +245,7 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                           const SizedBox(height: 8.0),
                           _buildChapterBar(
                             context,
+                            state,
                             track,
                             activeChapter,
                             currentPos,
@@ -314,7 +310,9 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
               );
             },
             icon: const Icon(Icons.bookmark_add_outlined, size: 18.0),
-            label: Text('Clip ${_formatTime(currentPos)}'),
+            label: Text(
+              'Clip ${TranscriptExporter.formatTimestamp(currentPos)}',
+            ),
           ),
           body: SafeArea(
             child: SingleChildScrollView(
@@ -446,7 +444,13 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                   const SizedBox(height: 8.0),
                   _buildPlaybackControls(context, state, track, currentPos),
                   const SizedBox(height: 16.0),
-                  _buildChapterBar(context, track, activeChapter, currentPos),
+                  _buildChapterBar(
+                    context,
+                    state,
+                    track,
+                    activeChapter,
+                    currentPos,
+                  ),
                   const SizedBox(height: 80.0), // Padding for extended FAB
                 ],
               ),
@@ -497,7 +501,7 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                _formatTime(currentPos),
+                TranscriptExporter.formatTimestamp(currentPos),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -515,7 +519,7 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                     borderRadius: BorderRadius.circular(4.0),
                   ),
                   child: Text(
-                    'Loop ${_formatTime(state.abLoopStartSec!)} - ${_formatTime(state.abLoopEndSec!)}',
+                    'Loop ${TranscriptExporter.formatTimestamp(state.abLoopStartSec!)} - ${TranscriptExporter.formatTimestamp(state.abLoopEndSec!)}',
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
@@ -524,7 +528,7 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                   ),
                 ),
               Text(
-                _formatTime(duration),
+                TranscriptExporter.formatTimestamp(duration),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -577,7 +581,9 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                 ),
                 const SizedBox(width: 6.0),
                 Text(
-                  start != null ? 'A: ${_formatTime(start)}' : 'A: Not set',
+                  start != null
+                      ? 'A: ${TranscriptExporter.formatTimestamp(start)}'
+                      : 'A: Not set',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -586,7 +592,9 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                 ),
                 const SizedBox(width: 8.0),
                 Text(
-                  end != null ? 'B: ${_formatTime(end)}' : 'B: Not set',
+                  end != null
+                      ? 'B: ${TranscriptExporter.formatTimestamp(end)}'
+                      : 'B: Not set',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -749,12 +757,14 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
 
   Widget _buildChapterBar(
     BuildContext context,
+    AudioPlayerState state,
     AudioTrack track,
     dynamic activeChapter,
     int currentPos,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
     final bloc = context.read<AudioPlayerBloc>();
+    final clipCount = state.trackClips.length;
 
     return InkWell(
       onTap: () {
@@ -790,7 +800,7 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                   Text(
                     activeChapter != null
                         ? activeChapter.title
-                        : 'Tap to view chapters & transcript',
+                        : 'Tap to search transcript & view clips',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -802,6 +812,26 @@ class _SpatialPlayerDeckViewState extends State<SpatialPlayerDeckView> {
                 ],
               ),
             ),
+            const SizedBox(width: 8.0),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 8.0,
+                vertical: 3.0,
+              ),
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(8.0),
+              ),
+              child: Text(
+                clipCount > 0 ? '$clipCount Clips' : 'Search',
+                style: TextStyle(
+                  fontSize: 10.0,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4.0),
             Icon(
               Icons.chevron_right_rounded,
               color: colorScheme.onSurfaceVariant,

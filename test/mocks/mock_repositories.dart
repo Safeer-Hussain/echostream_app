@@ -116,8 +116,12 @@ class MockAudioRepository implements AudioRepository {
   ) async {}
 
   @override
-  Future<List<TimestampClip>> getTimestampClips({String? trackId}) async =>
-      clips;
+  Future<List<TimestampClip>> getTimestampClips({String? trackId}) async {
+    if (trackId != null) {
+      return clips.where((c) => c.trackId == trackId).toList();
+    }
+    return List<TimestampClip>.from(clips);
+  }
 
   @override
   Future<void> saveTimestampClip(TimestampClip clip) async {

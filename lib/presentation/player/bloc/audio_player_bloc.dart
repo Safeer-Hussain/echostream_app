@@ -22,9 +22,14 @@ enum LoopMode { off, track, abRepeat }
 class LoadTrackEvent extends AudioPlayerEvent {
   final AudioTrack track;
   final bool autoPlay;
-  const LoadTrackEvent(this.track, {this.autoPlay = true});
+  final int? initialPositionSec;
+  const LoadTrackEvent(
+    this.track, {
+    this.autoPlay = true,
+    this.initialPositionSec,
+  });
   @override
-  List<Object?> get props => [track, autoPlay];
+  List<Object?> get props => [track, autoPlay, initialPositionSec];
 }
 
 class TogglePlayPauseEvent extends AudioPlayerEvent {}
@@ -93,6 +98,20 @@ class SetAbLoopPointBEvent extends AudioPlayerEvent {
 
 class ClearAbLoopEvent extends AudioPlayerEvent {}
 
+class LoadTrackClipsEvent extends AudioPlayerEvent {
+  final String trackId;
+  const LoadTrackClipsEvent(this.trackId);
+  @override
+  List<Object?> get props => [trackId];
+}
+
+class DeleteTimestampClipEvent extends AudioPlayerEvent {
+  final String clipId;
+  const DeleteTimestampClipEvent(this.clipId);
+  @override
+  List<Object?> get props => [clipId];
+}
+
 // State
 class AudioPlayerState extends Equatable {
   final AudioTrack? currentTrack;
@@ -106,6 +125,7 @@ class AudioPlayerState extends Equatable {
   final LoopMode loopMode;
   final int? abLoopStartSec;
   final int? abLoopEndSec;
+  final List<TimestampClip> trackClips;
 
   const AudioPlayerState({
     this.currentTrack,
@@ -119,6 +139,7 @@ class AudioPlayerState extends Equatable {
     this.loopMode = LoopMode.off,
     this.abLoopStartSec,
     this.abLoopEndSec,
+    this.trackClips = const [],
   });
 
   bool get isAbLoopValid =>
@@ -149,6 +170,7 @@ class AudioPlayerState extends Equatable {
     LoopMode? loopMode,
     int? abLoopStartSec,
     int? abLoopEndSec,
+    List<TimestampClip>? trackClips,
     bool clearAbLoop = false,
   }) {
     return AudioPlayerState(
@@ -165,6 +187,7 @@ class AudioPlayerState extends Equatable {
           ? null
           : (abLoopStartSec ?? this.abLoopStartSec),
       abLoopEndSec: clearAbLoop ? null : (abLoopEndSec ?? this.abLoopEndSec),
+      trackClips: trackClips ?? this.trackClips,
     );
   }
 
@@ -181,6 +204,7 @@ class AudioPlayerState extends Equatable {
     loopMode,
     abLoopStartSec,
     abLoopEndSec,
+    trackClips,
   ];
 }
 
@@ -211,6 +235,8 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
     on<SetAbLoopPointAEvent>(_onSetAbLoopPointA);
     on<SetAbLoopPointBEvent>(_onSetAbLoopPointB);
     on<ClearAbLoopEvent>(_onClearAbLoop);
+    on<LoadTrackClipsEvent>(_onLoadTrackClips);
+    on<DeleteTimestampClipEvent>(_onDeleteTimestampClip);
 
     _spectrumSubscription = _dspRepository.getSpectrumStream().listen((
       spectrum,
@@ -238,10 +264,14 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
     Emitter<AudioPlayerState> emit,
   ) async {
     final track = event.track;
+    final maxDuration = track.durationSec > 0 ? track.durationSec : 0;
+    final startPos = (event.initialPositionSec ?? track.playbackProgressSec)
+        .clamp(0, maxDuration);
+
     emit(
       state.copyWith(
         currentTrack: track,
-        currentPositionSec: track.playbackProgressSec,
+        currentPositionSec: startPos,
         isPlaying: event.autoPlay,
       ),
     );
@@ -251,6 +281,9 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
     } else {
       _stopTicker();
     }
+
+    final clips = await _audioRepository.getTimestampClips(trackId: track.id);
+    emit(state.copyWith(trackClips: List<TimestampClip>.from(clips)));
   }
 
   void _onTogglePlayPause(
@@ -338,7 +371,15 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
           .replaceAll('T', ' '),
     );
     await _audioRepository.saveTimestampClip(clip);
-    emit(state.copyWith(lastSavedClipId: clip.id));
+    final updatedClips = await _audioRepository.getTimestampClips(
+      trackId: state.currentTrack!.id,
+    );
+    emit(
+      state.copyWith(
+        lastSavedClipId: clip.id,
+        trackClips: List<TimestampClip>.from(updatedClips),
+      ),
+    );
   }
 
   void _onSpectrumUpdate(
@@ -427,6 +468,33 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
 
   void _onClearAbLoop(ClearAbLoopEvent event, Emitter<AudioPlayerState> emit) {
     emit(state.copyWith(loopMode: LoopMode.off, clearAbLoop: true));
+  }
+
+  Future<void> _onLoadTrackClips(
+    LoadTrackClipsEvent event,
+    Emitter<AudioPlayerState> emit,
+  ) async {
+    final clips = await _audioRepository.getTimestampClips(
+      trackId: event.trackId,
+    );
+    emit(state.copyWith(trackClips: List<TimestampClip>.from(clips)));
+  }
+
+  Future<void> _onDeleteTimestampClip(
+    DeleteTimestampClipEvent event,
+    Emitter<AudioPlayerState> emit,
+  ) async {
+    await _audioRepository.deleteTimestampClip(event.clipId);
+    final trackId = state.currentTrack?.id;
+    if (trackId != null) {
+      final clips = await _audioRepository.getTimestampClips(trackId: trackId);
+      emit(state.copyWith(trackClips: List<TimestampClip>.from(clips)));
+    } else {
+      final updated = state.trackClips
+          .where((c) => c.id != event.clipId)
+          .toList();
+      emit(state.copyWith(trackClips: updated));
+    }
   }
 
   @override

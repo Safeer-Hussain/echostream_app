@@ -167,5 +167,33 @@ void main() {
         expect(audioPlayerBloc.state.currentPositionSec, 10);
       },
     );
+
+    test(
+      '9. Loads initialPositionSec and manages trackClips save and delete',
+      () async {
+        final track = mockAudioRepo.tracks.first;
+        audioPlayerBloc.add(
+          LoadTrackEvent(track, autoPlay: false, initialPositionSec: 145),
+        );
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        expect(audioPlayerBloc.state.currentPositionSec, 145);
+
+        audioPlayerBloc.add(
+          const SaveTimestampClipEvent('LLVM loop unroll insight'),
+        );
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        expect(audioPlayerBloc.state.trackClips.length, 1);
+        final savedId = audioPlayerBloc.state.trackClips.first.id;
+        expect(audioPlayerBloc.state.trackClips.first.timestampSec, 145);
+
+        audioPlayerBloc.add(DeleteTimestampClipEvent(savedId));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        expect(audioPlayerBloc.state.trackClips, isEmpty);
+        expect(mockAudioRepo.clips, isEmpty);
+      },
+    );
   });
 }

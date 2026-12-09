@@ -114,7 +114,7 @@ sequenceDiagram
 
 ## Verification & Testing Suite
 
-EchoStream includes 21 comprehensive automated tests spanning unit logic, BLoC state transitions, and responsive widget rendering.
+EchoStream includes 30 comprehensive automated tests spanning unit logic, BLoC state transitions, transcript utilities, and responsive widget rendering.
 
 ```bash
 # Run the autonomous sprint gate
@@ -128,13 +128,15 @@ flutter test -j 1
 ```
 
 ### Test Suite Inventory
-- `test/unit/audio_player_bloc_test.dart`: 5 tests covering playback, seek clamping, like toggles, and clip bookmarking.
+- `test/unit/audio_player_bloc_test.dart`: 9 tests covering playback, seek clamping, like toggles, A/B repeat loop markers, and timestamp clip persistence.
+- `test/unit/transcript_exporter_test.dart`: 4 tests covering timestamp formatting, chapter filtering, transcript keyword extraction, and Markdown export.
 - `test/unit/equalizer_bloc_test.dart`: 3 tests covering band updates, preset switching, spatial audio, and DAC toggling.
 - `test/unit/live_room_bloc_test.dart`: 3 tests covering room catalog, hand-raising stage promotion, and instant reaction counters.
 - `test/unit/ai_copilot_cubit_test.dart`: 3 tests covering welcome states, token streaming guardrails, and conversation reset.
 - `test/widget/hero_tag_safety_test.dart`: 2 tests verifying zero Hero tag collisions across multi-tab switching.
 - `test/widget/landscape_renderflex_test.dart`: 2 tests verifying 800x360 landscape layout rendering without overflow exceptions.
 - `test/widget/theme_switching_test.dart`: 2 tests verifying fl_chart rendering and instant Dark/Light theme persistence.
+- `test/widget/transcript_search_sheet_test.dart`: 1 test verifying transcript search highlighting, clip management, and 360dp landscape sheet safety.
 - `test/widget_test.dart`: 1 test verifying root app smoke rendering.
 
 ---
