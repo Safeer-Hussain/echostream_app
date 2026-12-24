@@ -112,6 +112,14 @@ class DeleteTimestampClipEvent extends AudioPlayerEvent {
   List<Object?> get props => [clipId];
 }
 
+class SyncCurrentTrackLikeEvent extends AudioPlayerEvent {
+  final String trackId;
+  final bool isLiked;
+  const SyncCurrentTrackLikeEvent(this.trackId, this.isLiked);
+  @override
+  List<Object?> get props => [trackId, isLiked];
+}
+
 // State
 class AudioPlayerState extends Equatable {
   final AudioTrack? currentTrack;
@@ -237,6 +245,7 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
     on<ClearAbLoopEvent>(_onClearAbLoop);
     on<LoadTrackClipsEvent>(_onLoadTrackClips);
     on<DeleteTimestampClipEvent>(_onDeleteTimestampClip);
+    on<SyncCurrentTrackLikeEvent>(_onSyncCurrentTrackLike);
 
     _spectrumSubscription = _dspRepository.getSpectrumStream().listen((
       spectrum,
@@ -495,6 +504,21 @@ class AudioPlayerBloc extends Bloc<AudioPlayerEvent, AudioPlayerState> {
           .toList();
       emit(state.copyWith(trackClips: updated));
     }
+  }
+
+  void _onSyncCurrentTrackLike(
+    SyncCurrentTrackLikeEvent event,
+    Emitter<AudioPlayerState> emit,
+  ) {
+    final current = state.currentTrack;
+    if (current == null ||
+        current.id != event.trackId ||
+        current.isLiked == event.isLiked) {
+      return;
+    }
+    emit(
+      state.copyWith(currentTrack: current.copyWith(isLiked: event.isLiked)),
+    );
   }
 
   @override

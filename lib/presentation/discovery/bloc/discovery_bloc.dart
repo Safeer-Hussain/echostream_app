@@ -27,6 +27,29 @@ class SearchCatalogEvent extends DiscoveryEvent {
   List<Object?> get props => [query];
 }
 
+class ToggleLikeTrackEvent extends DiscoveryEvent {
+  final String trackId;
+  const ToggleLikeTrackEvent(this.trackId);
+  @override
+  List<Object?> get props => [trackId];
+}
+
+class SyncTrackLikeStatusEvent extends DiscoveryEvent {
+  final String trackId;
+  final bool isLiked;
+  const SyncTrackLikeStatusEvent(this.trackId, this.isLiked);
+  @override
+  List<Object?> get props => [trackId, isLiked];
+}
+
+class SyncTrackDownloadStatusEvent extends DiscoveryEvent {
+  final String trackId;
+  final bool isDownloaded;
+  const SyncTrackDownloadStatusEvent(this.trackId, this.isDownloaded);
+  @override
+  List<Object?> get props => [trackId, isDownloaded];
+}
+
 // State
 class DiscoveryState extends Equatable {
   final List<AudioTrack> tracks;
@@ -79,6 +102,9 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     on<LoadCatalogEvent>(_onLoadCatalog);
     on<SelectGenreFilterEvent>(_onSelectGenreFilter);
     on<SearchCatalogEvent>(_onSearchCatalog);
+    on<ToggleLikeTrackEvent>(_onToggleLikeTrack);
+    on<SyncTrackLikeStatusEvent>(_onSyncTrackLikeStatus);
+    on<SyncTrackDownloadStatusEvent>(_onSyncTrackDownloadStatus);
   }
 
   Future<void> _onLoadCatalog(
@@ -102,11 +128,15 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     Emitter<DiscoveryState> emit,
   ) async {
     emit(state.copyWith(selectedGenre: event.genre, isLoading: true));
-    final tracks = await _audioRepository.getTracks(
-      genreQuery: event.genre,
-      searchQuery: state.searchQuery,
-    );
-    emit(state.copyWith(tracks: tracks, isLoading: false));
+    try {
+      final tracks = await _audioRepository.getTracks(
+        genreQuery: event.genre,
+        searchQuery: state.searchQuery,
+      );
+      emit(state.copyWith(tracks: tracks, isLoading: false));
+    } catch (e) {
+      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    }
   }
 
   Future<void> _onSearchCatalog(
@@ -114,10 +144,54 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     Emitter<DiscoveryState> emit,
   ) async {
     emit(state.copyWith(searchQuery: event.query, isLoading: true));
-    final tracks = await _audioRepository.getTracks(
-      genreQuery: state.selectedGenre,
-      searchQuery: event.query,
-    );
-    emit(state.copyWith(tracks: tracks, isLoading: false));
+    try {
+      final tracks = await _audioRepository.getTracks(
+        genreQuery: state.selectedGenre,
+        searchQuery: event.query,
+      );
+      emit(state.copyWith(tracks: tracks, isLoading: false));
+    } catch (e) {
+      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    }
+  }
+
+  Future<void> _onToggleLikeTrack(
+    ToggleLikeTrackEvent event,
+    Emitter<DiscoveryState> emit,
+  ) async {
+    final idx = state.tracks.indexWhere((t) => t.id == event.trackId);
+    if (idx != -1) {
+      final updated = List<AudioTrack>.from(state.tracks);
+      final target = updated[idx];
+      updated[idx] = target.copyWith(isLiked: !target.isLiked);
+      emit(state.copyWith(tracks: updated));
+    }
+    await _audioRepository.toggleLikeTrack(event.trackId);
+  }
+
+  void _onSyncTrackLikeStatus(
+    SyncTrackLikeStatusEvent event,
+    Emitter<DiscoveryState> emit,
+  ) {
+    final idx = state.tracks.indexWhere((t) => t.id == event.trackId);
+    if (idx == -1 || state.tracks[idx].isLiked == event.isLiked) return;
+
+    final updated = List<AudioTrack>.from(state.tracks);
+    updated[idx] = updated[idx].copyWith(isLiked: event.isLiked);
+    emit(state.copyWith(tracks: updated));
+  }
+
+  void _onSyncTrackDownloadStatus(
+    SyncTrackDownloadStatusEvent event,
+    Emitter<DiscoveryState> emit,
+  ) {
+    final idx = state.tracks.indexWhere((t) => t.id == event.trackId);
+    if (idx == -1 || state.tracks[idx].isDownloaded == event.isDownloaded) {
+      return;
+    }
+
+    final updated = List<AudioTrack>.from(state.tracks);
+    updated[idx] = updated[idx].copyWith(isDownloaded: event.isDownloaded);
+    emit(state.copyWith(tracks: updated));
   }
 }

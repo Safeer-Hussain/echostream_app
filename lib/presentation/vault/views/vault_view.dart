@@ -156,7 +156,7 @@ class _VaultViewState extends State<VaultView>
   ) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    if (state.downloadedTracks.isEmpty) {
+    if (state.downloadedTracks.isEmpty && state.activeDownloads.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -196,147 +196,302 @@ class _VaultViewState extends State<VaultView>
 
     return SingleChildScrollView(
       controller: _vaultScrollController,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 80.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Storage Breakdown Card
-          Container(
-            padding: const EdgeInsets.all(14.0),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(14.0),
-              border: Border.all(color: colorScheme.outlineVariant),
+          if (state.activeDownloads.isNotEmpty) ...[
+            _buildActiveDownloadsCard(context, state),
+            const SizedBox(height: 12.0),
+          ],
+          if (state.downloadedTracks.isNotEmpty) ...[
+            // Storage Breakdown Card
+            Container(
+              padding: const EdgeInsets.all(14.0),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(14.0),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Offline Storage Footprint',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.0,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: colorScheme.error,
+                        ),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16.0,
+                        ),
+                        label: const Text(
+                          'Purge Cache',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        onPressed: () => _confirmPurgeCache(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6.0),
+                  Row(
+                    children: [
+                      Text(
+                        '${state.totalStorageMb} MB',
+                        style: TextStyle(
+                          fontSize: 20.0,
+                          fontWeight: FontWeight.w800,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 8.0),
+                      Expanded(
+                        child: Text(
+                          '(${totalGb.toStringAsFixed(2)} GB / 10 GB Vault Quota)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8.0),
+                  LinearProgressIndicator(
+                    value: (state.totalStorageMb / 10240.0).clamp(0.01, 1.0),
+                    minHeight: 5.0,
+                    borderRadius: BorderRadius.circular(2.5),
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Offline Storage Footprint',
+            const SizedBox(height: 14.0),
+            Text(
+              'Downloaded Lossless Sessions (${state.downloadedTracks.length})',
+              style: TextStyle(
+                fontSize: 13.0,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8.0),
+            ...state.downloadedTracks.map((track) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10.0),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12.0),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 4.0,
+                    ),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8.0),
+                      child: Image.asset(
+                        track.coverAsset,
+                        width: 44.0,
+                        height: 44.0,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    title: Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13.0,
                         fontWeight: FontWeight.w700,
                         color: colorScheme.onSurface,
                       ),
                     ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: colorScheme.error,
-                      ),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 16.0,
-                      ),
-                      label: const Text(
-                        'Purge Cache',
-                        style: TextStyle(fontSize: 11.5),
-                      ),
-                      onPressed: () => _confirmPurgeCache(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6.0),
-                Row(
-                  children: [
-                    Text(
-                      '${state.totalStorageMb} MB',
+                    subtitle: Text(
+                      '${track.sampleRate} • ${track.fileSizeMb} MB FLAC Master',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 20.0,
-                        fontWeight: FontWeight.w800,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8.0),
-                    Text(
-                      '(${totalGb.toStringAsFixed(2)} GB / 10 GB Vault Quota)',
-                      style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11.0,
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8.0),
-                LinearProgressIndicator(
-                  value: (state.totalStorageMb / 10240.0).clamp(0.01, 1.0),
-                  minHeight: 5.0,
-                  borderRadius: BorderRadius.circular(2.5),
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    colorScheme.primary,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          tooltip: 'Remove from Vault',
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: colorScheme.error,
+                            size: 20.0,
+                          ),
+                          onPressed: () {
+                            context.read<VaultBloc>().add(
+                              RemoveDownloadedTrackEvent(track.id),
+                            );
+                            AppFeedback.showInfo(
+                              context,
+                              'Removed "${track.title}" from Offline Vault.',
+                            );
+                          },
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: Icon(
+                            Icons.play_circle_fill_rounded,
+                            color: colorScheme.primary,
+                            size: 30.0,
+                          ),
+                          onPressed: () {
+                            context.read<AudioPlayerBloc>().add(
+                              LoadTrackEvent(track),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14.0),
-          Text(
-            'Downloaded Lossless Sessions (${state.downloadedTracks.length})',
-            style: TextStyle(
-              fontSize: 13.0,
-              fontWeight: FontWeight.w700,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8.0),
-          ...state.downloadedTracks.map((track) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10.0),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(12.0),
-                border: Border.all(color: colorScheme.outlineVariant),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveDownloadsCard(BuildContext context, VaultState state) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final entries = state.activeDownloads.entries.toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14.0),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(14.0),
+        border: Border.all(color: colorScheme.primary.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.downloading_rounded,
+                size: 18.0,
+                color: colorScheme.onPrimaryContainer,
               ),
-              child: Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12.0,
-                    vertical: 4.0,
+              const SizedBox(width: 8.0),
+              Expanded(
+                child: Text(
+                  'Active Offline Downloads (${entries.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.0,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onPrimaryContainer,
                   ),
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(8.0),
-                    child: Image.asset(
-                      track.coverAsset,
-                      width: 44.0,
-                      height: 44.0,
-                      fit: BoxFit.cover,
+                ),
+              ),
+              Text(
+                '${(state.averageDownloadProgress * 100).round()}%',
+                style: TextStyle(
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10.0),
+          ...entries.map((entry) {
+            final pct = (entry.value * 100).round();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${entry.key} ($pct%)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 4.0),
+                        LinearProgressIndicator(
+                          value: entry.value.clamp(0.02, 1.0),
+                          minHeight: 4.0,
+                          borderRadius: BorderRadius.circular(2.0),
+                          backgroundColor: colorScheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            colorScheme.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  title: Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.onSurface,
+                  const SizedBox(width: 6.0),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
                     ),
-                  ),
-                  subtitle: Text(
-                    '${track.sampleRate} • ${track.fileSizeMb} MB FLAC Master',
-                    style: TextStyle(
-                      fontSize: 11.0,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  trailing: IconButton(
+                    tooltip: 'Cancel download',
                     icon: Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: colorScheme.primary,
-                      size: 30.0,
+                      Icons.close_rounded,
+                      size: 18.0,
+                      color: colorScheme.onPrimaryContainer,
                     ),
                     onPressed: () {
-                      context.read<AudioPlayerBloc>().add(
-                        LoadTrackEvent(track),
+                      context.read<VaultBloc>().add(
+                        CancelDownloadEvent(entry.key),
                       );
                     },
                   ),
-                ),
+                ],
               ),
             );
           }),

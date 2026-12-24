@@ -31,6 +31,20 @@ class DownloadProgressTickEvent extends VaultEvent {
   List<Object?> get props => [trackId, progress];
 }
 
+class CancelDownloadEvent extends VaultEvent {
+  final String trackId;
+  const CancelDownloadEvent(this.trackId);
+  @override
+  List<Object?> get props => [trackId];
+}
+
+class RemoveDownloadedTrackEvent extends VaultEvent {
+  final String trackId;
+  const RemoveDownloadedTrackEvent(this.trackId);
+  @override
+  List<Object?> get props => [trackId];
+}
+
 class PurgeCacheEvent extends VaultEvent {}
 
 class CreatePlaylistEvent extends VaultEvent {
@@ -73,6 +87,18 @@ class VaultState extends Equatable {
     this.totalStorageMb = 0.0,
   });
 
+  Set<String> get downloadedTrackIds =>
+      downloadedTracks.map((track) => track.id).toSet();
+
+  double get averageDownloadProgress {
+    if (activeDownloads.isEmpty) return 0.0;
+    final total = activeDownloads.values.fold<double>(
+      0.0,
+      (sum, value) => sum + value,
+    );
+    return (total / activeDownloads.length).clamp(0.0, 1.0);
+  }
+
   VaultState copyWith({
     List<AudioTrack>? downloadedTracks,
     List<Playlist>? playlists,
@@ -110,10 +136,20 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     on<LoadVaultDataEvent>(_onLoadVaultData);
     on<StartDownloadTrackEvent>(_onStartDownloadTrack);
     on<DownloadProgressTickEvent>(_onDownloadProgressTick);
+    on<CancelDownloadEvent>(_onCancelDownload);
+    on<RemoveDownloadedTrackEvent>(_onRemoveDownloadedTrack);
     on<PurgeCacheEvent>(_onPurgeCache);
     on<CreatePlaylistEvent>(_onCreatePlaylist);
     on<AddTrackToPlaylistEvent>(_onAddTrackToPlaylist);
     on<RemoveTrackFromPlaylistEvent>(_onRemoveTrackFromPlaylist);
+  }
+
+  double _calculateStorageMb(List<AudioTrack> tracks) {
+    final totalMb = tracks.fold<double>(
+      0.0,
+      (sum, track) => sum + track.fileSizeMb,
+    );
+    return double.parse(totalMb.toStringAsFixed(1));
   }
 
   Future<void> _onLoadVaultData(
@@ -124,16 +160,11 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     final downloaded = await _audioRepository.getDownloadedTracks();
     final playlists = await _audioRepository.getPlaylists();
 
-    double totalMb = 0.0;
-    for (final t in downloaded) {
-      totalMb += t.fileSizeMb;
-    }
-
     emit(
       state.copyWith(
-        downloadedTracks: downloaded,
-        playlists: playlists,
-        totalStorageMb: double.parse(totalMb.toStringAsFixed(1)),
+        downloadedTracks: List<AudioTrack>.from(downloaded),
+        playlists: List<Playlist>.from(playlists),
+        totalStorageMb: _calculateStorageMb(downloaded),
         isLoading: false,
       ),
     );
@@ -144,7 +175,10 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     Emitter<VaultState> emit,
   ) async {
     final trackId = event.track.id;
-    if (state.activeDownloads.containsKey(trackId)) return;
+    if (state.activeDownloads.containsKey(trackId) ||
+        state.downloadedTrackIds.contains(trackId)) {
+      return;
+    }
 
     final updatedDownloads = Map<String, double>.from(state.activeDownloads);
     updatedDownloads[trackId] = 0.05;
@@ -171,32 +205,62 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     DownloadProgressTickEvent event,
     Emitter<VaultState> emit,
   ) async {
+    if (!state.activeDownloads.containsKey(event.trackId)) return;
+
     final updatedDownloads = Map<String, double>.from(state.activeDownloads);
     if (event.progress >= 1.0) {
       updatedDownloads.remove(event.trackId);
       await _audioRepository.setDownloadStatus(event.trackId, true);
       final downloaded = await _audioRepository.getDownloadedTracks();
-      double totalMb = 0.0;
-      for (final t in downloaded) {
-        totalMb += t.fileSizeMb;
-      }
       emit(
         state.copyWith(
           activeDownloads: updatedDownloads,
-          downloadedTracks: downloaded,
-          totalStorageMb: double.parse(totalMb.toStringAsFixed(1)),
+          downloadedTracks: List<AudioTrack>.from(downloaded),
+          totalStorageMb: _calculateStorageMb(downloaded),
         ),
       );
     } else {
-      updatedDownloads[event.trackId] = event.progress;
+      updatedDownloads[event.trackId] = event.progress.clamp(0.0, 0.99);
       emit(state.copyWith(activeDownloads: updatedDownloads));
     }
+  }
+
+  void _onCancelDownload(CancelDownloadEvent event, Emitter<VaultState> emit) {
+    _downloadTimers.remove(event.trackId)?.cancel();
+    if (!state.activeDownloads.containsKey(event.trackId)) return;
+
+    final updatedDownloads = Map<String, double>.from(state.activeDownloads)
+      ..remove(event.trackId);
+    emit(state.copyWith(activeDownloads: updatedDownloads));
+  }
+
+  Future<void> _onRemoveDownloadedTrack(
+    RemoveDownloadedTrackEvent event,
+    Emitter<VaultState> emit,
+  ) async {
+    _downloadTimers.remove(event.trackId)?.cancel();
+    await _audioRepository.setDownloadStatus(event.trackId, false);
+    final downloaded = await _audioRepository.getDownloadedTracks();
+    final updatedDownloads = Map<String, double>.from(state.activeDownloads)
+      ..remove(event.trackId);
+
+    emit(
+      state.copyWith(
+        downloadedTracks: List<AudioTrack>.from(downloaded),
+        activeDownloads: updatedDownloads,
+        totalStorageMb: _calculateStorageMb(downloaded),
+      ),
+    );
   }
 
   Future<void> _onPurgeCache(
     PurgeCacheEvent event,
     Emitter<VaultState> emit,
   ) async {
+    for (final timer in _downloadTimers.values) {
+      timer.cancel();
+    }
+    _downloadTimers.clear();
     await _audioRepository.purgeOfflineCache();
     emit(
       state.copyWith(

@@ -149,11 +149,17 @@ This document outlines the 25 granular engineering sprints executed across the E
 - [x] Surfaced live clip count pill in `SpatialPlayerDeckView` chapter bar with 360dp landscape and zero-hardcoded-colors compliance.
 - [x] Added automated unit tests (`transcript_exporter_test.dart`, `audio_player_bloc_test.dart`) and widget tests (`transcript_search_sheet_test.dart`).
 
+### Sprint 28: Discovery Quick-Download Bridge & Live Vault Progress Sync
+- [x] Added `CancelDownloadEvent`, `RemoveDownloadedTrackEvent`, `downloadedTrackIds`, and `averageDownloadProgress` to `VaultBloc` with safe timer cleanup on cancel, remove, and purge.
+- [x] Added `ToggleLikeTrackEvent`, `SyncTrackLikeStatusEvent`, and `SyncTrackDownloadStatusEvent` to `DiscoveryBloc` plus `SyncCurrentTrackLikeEvent` to `AudioPlayerBloc` for conflict-free cross-tab sync.
+- [x] Upgraded `DiscoveryView` with live `Offline Vault Queue` banner, per-track circular download progress/cancel toggle, quick-download/remove buttons, reactive search clear button, and live offline count in landscape.
+- [x] Upgraded `VaultView` to display active download progress cards even when empty and added individual downloaded track removal controls.
+- [x] Added automated unit tests (`discovery_vault_bridge_test.dart`) and 800x360 landscape widget tests (`discovery_download_bridge_test.dart`).
+
 ---
 
 ## Upcoming Autonomous Engineering Roadmap
 
-- [ ] **Sprint 28:** Discovery Quick-Download Bridge & Live Vault Progress Sync (`DiscoveryView` wired to `VaultBloc` download progress queue)
 - [ ] **Sprint 29:** Multi-Device Audio Output Profile Switcher (Studio Monitor, IEM Reference, Car Cabin, ANC Commute EQ auto-profiles)
 - [ ] **Sprint 30:** Smart Silence Skipper & Dynamic Vocal Leveler DSP Toggle (`EqualizerBloc` + Kotlin/Swift native bridge)
 - [ ] **Sprint 31:** Up-Next Playback Queue Drawer & Track Reorder Engine (`AudioPlayerBloc` queue advance & drag-reorder UI)

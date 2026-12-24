@@ -5,6 +5,26 @@ All notable changes to the EchoStream audio platform will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3+4] - 2026-12-24
+
+### Added
+- Sprint 28: Discovery Quick-Download Bridge & Live Vault Progress Sync.
+- Added `CancelDownloadEvent`, `RemoveDownloadedTrackEvent`, `downloadedTrackIds`, and `averageDownloadProgress` to `VaultBloc` with timer cleanup on purge/cancel/remove.
+- Added `ToggleLikeTrackEvent`, `SyncTrackLikeStatusEvent`, and `SyncTrackDownloadStatusEvent` to `DiscoveryBloc` for reactive, per-track favorites and offline status synchronization.
+- Added `SyncCurrentTrackLikeEvent` to `AudioPlayerBloc` to sync favorite state without duplicate database writes.
+- Added live `Offline Vault Queue` progress banner, per-track download progress ring with cancel action, and one-tap offline download/remove controls to `DiscoveryView` (portrait & 360dp landscape).
+- Upgraded `VaultView` to render active download queue progress even when the vault has zero completed files and added per-track remove buttons.
+- Added 4 unit tests (`test/unit/discovery_vault_bridge_test.dart`) and 2 landscape-safe widget tests (`test/widget/discovery_download_bridge_test.dart`).
+
+### Fixed
+- Fixed liking a non-active track in `DiscoveryView` mutating the currently playing track instead of the tapped track.
+- Fixed active download timers leaking or re-marking tracks downloaded after `PurgeCacheEvent` in `VaultBloc`.
+- Fixed Discovery search field clear icon visibility to update reactively from `DiscoveryState.searchQuery`.
+
+### Changed
+- Synchronized `AppConstants.appVersion` with release version `1.0.3+4`.
+- Expanded automated test suite from 30 to 36 tests.
+
 ## [1.0.2+3] - 2026-12-09
 
 ### Added
